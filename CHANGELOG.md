@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.20 (2026-12-14)
+
+sys-status widget data origin moved to the public IPv6 domain.
+
+- `assets/sys-status-widget.html`: CSP `connect-src`, `HOST`, and `DIRECT_BASE` now use `https://mon.cfwxyg.dynv6.net` instead of the retired Tailscale host.
+- Operator config: `sysStatus.netOrigins` set to the same origin; `mcp.apps.sandboxOrigin` points at `https://app.cfwxyg.dynv6.net`.
+- No change to sysmetrics/sandbox-proxy services, ports, or the plugin's decision lanes.
+
 ## 1.6.19 (2026-11-17)
 
 Archived sessions really lose their board: cleanup goes through the gateway board RPC instead of deleting SQLite rows.
