@@ -41,10 +41,22 @@ function cli(method, params) {
   });
 }
 
+export function renderWidgetHtml(raw, options) {
+  const origins = Array.isArray(options?.netOrigins)
+    ? options.netOrigins
+        .map((v) => String(v).trim().replace(/\/+$/, ""))
+        .filter(Boolean)
+    : [];
+  const metricsOrigin = origins[0] || "";
+  return String(raw)
+    .replaceAll("__SYS_STATUS_CONNECT_ORIGINS__", origins.join(" "))
+    .replaceAll("__SYS_STATUS_METRICS_ORIGIN__", metricsOrigin);
+}
+
 function writeSnapshot(sessionKey, options) {
   const agentId = agentIdOf(sessionKey);
   if (!agentId) return "no-agent";
-  const html = readFileSync(TEMPLATE);
+  const html = renderWidgetHtml(readFileSync(TEMPLATE, "utf8"), options);
   const sha = createHash("sha256").update(html).digest("hex");
   const manifest = buildManifest(options);
   const now = Date.now();

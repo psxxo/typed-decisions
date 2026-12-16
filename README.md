@@ -21,6 +21,9 @@ utility model pickers.
 - Config-driven, no baked defaults: the nudge is **off** until the operator sets
   `sysStatus.netOrigins` (optional `sysStatus.tools`, `sysStatus.widgetPath`,
   `sysStatus.enabled`). The widget HTML ships as `assets/sys-status-widget.html`.
+  `sysStatus.netOrigins` is the single source for the card's fetch origin and CSP:
+  the first origin fills `HOST`/`DIRECT_BASE`, all origins are written to
+  `connect-src`, and the list also becomes the widget's declared network grant.
 ## Configuration
 
 ```json5

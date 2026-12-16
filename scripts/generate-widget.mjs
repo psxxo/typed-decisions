@@ -18,7 +18,14 @@ const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assetPath = join(rootDir, "assets", "sys-status-widget.html");
 const outPath = join(rootDir, "src", "generated-sys-status-html.ts");
 
-const html = await readFile(assetPath, "utf8");
+const htmlRaw = await readFile(assetPath, "utf8");
+// The shipped template carries placeholder origins filled at runtime from
+// sysStatus.netOrigins. The Control UI bundle is built from static markup, so
+// substitute a sensible default here (override with SYS_STATUS_METRICS_ORIGIN).
+const defaultOrigin = process.env.SYS_STATUS_METRICS_ORIGIN || "https://mon.cfwxyg.dynv6.net:9443";
+const html = htmlRaw
+  .replaceAll("__SYS_STATUS_CONNECT_ORIGINS__", defaultOrigin)
+  .replaceAll("__SYS_STATUS_METRICS_ORIGIN__", defaultOrigin);
 // 资产可能是一整页，且带重复的桥接壳副本。只认唯一一份：
 // 取最后一层文档、剥掉全部脚本得到标记，单独取渲染 #oa-sys 的看板脚本。
 const pageStart = html.toLowerCase().lastIndexOf("<!doctype html>");

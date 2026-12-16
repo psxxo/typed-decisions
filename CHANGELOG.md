@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.21 (2026-12-16)
+
+sys-status widget links are now configuration-driven.
+
+- `assets/sys-status-widget.html` uses `__SYS_STATUS_METRICS_ORIGIN__` / `__SYS_STATUS_CONNECT_ORIGINS__` placeholders instead of a hard-coded host.
+- The mount hook fills them from `sysStatus.netOrigins` (`netOrigins[0]` for `HOST`/`DIRECT_BASE`, all origins for CSP) before writing the board snapshot.
+- Changing the dashboard metrics origin now only requires updating `sysStatus.netOrigins`; changing the sandbox origin still uses `mcp.apps.sandboxOrigin`.
+- The generated Control UI module keeps a build-time default origin for its static fallback; the board widget path is fully runtime-configurable.
+
 ## 1.6.20 (2026-12-14)
 
 sys-status widget data origin moved to the public IPv6 domain.
