@@ -9,7 +9,7 @@ export function renderSysStatus(root: HTMLElement, api: SysStatusApi): () => voi
   const byId = (id: string) => root.querySelector('[id="' + id + '"]') as HTMLElement | null;
 
   
-  var TEAL="#2f9e8f", WHITE="#ffffff", MB=1048576, HOST="https://wxyg.tail2f3e0d.ts.net:18575/metrics.json?v=r6", CAP=80;
+  var TEAL="#2f9e8f", WHITE="#ffffff", MB=1048576, HOST="https://mon.cfwxyg.dynv6.net:9443/metrics.json?v=r6", CAP=80;
   var MODE={ccpu:"pct",cmem:"pct",cdisk:"pct",cnet:"abs",cp99:"abs"};
   var ABS={cnet:{warn:5*MB, red:15*MB, unit:"MB/s"}, cp99:{warn:200, red:700, unit:"ms"}};
   function cssv(n,fb){ try{ var v=getComputedStyle(document.documentElement).getPropertyValue(n); v=(v||"").trim(); return v||fb; }catch(e){ return fb; } }
@@ -140,7 +140,7 @@ export function renderSysStatus(root: HTMLElement, api: SysStatusApi): () => voi
   // Fixed origin, same one HOST uses. Deriving it from location breaks inside
   // the widget sandbox: the derived host is not this machine, so the embedded
   // frame never loads and every cache call silently fails.
-  var DIRECT_BASE="https://wxyg.tail2f3e0d.ts.net:18575";
+  var DIRECT_BASE="https://mon.cfwxyg.dynv6.net:9443";
   var hostAt=0, gwOk=null, directFrame=null, directSeen=false, directTriedAt=0;
   function hostFresh(){ var t=(gapNow||3000)+6000; return hostAt>0 && (Date.now()-hostAt)<t; }
   function badge(){
