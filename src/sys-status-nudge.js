@@ -44,13 +44,29 @@ function cli(method, params) {
 export function renderWidgetHtml(raw, options) {
   const origins = Array.isArray(options?.netOrigins)
     ? options.netOrigins
-        .map((v) => String(v).trim().replace(/\/+$/, ""))
+        .map((v) => {
+          let x = String(v).trim();
+          while (x.endsWith("/")) x = x.slice(0, -1);
+          return x;
+        })
         .filter(Boolean)
     : [];
   const metricsOrigin = origins[0] || "";
-  return String(raw)
-    .replaceAll("__SYS_STATUS_CONNECT_ORIGINS__", origins.join(" "))
-    .replaceAll("__SYS_STATUS_METRICS_ORIGIN__", metricsOrigin);
+  let html = String(raw);
+  if (!metricsOrigin) return html;
+  // The shipped template carries the current default origin; replace it with
+  // sysStatus.netOrigins at mount time so address changes stay config-only.
+  const templateOrigin = "https://mon.cfwxyg.dynv6.net:9443";
+  html = html.replaceAll("connect-src " + templateOrigin + ";", "connect-src " + origins.join(" ") + ";");
+  html = html.replaceAll(
+    'HOST="' + templateOrigin + '/metrics.json?v=r6"',
+    'HOST="' + metricsOrigin + '/metrics.json?v=r6"',
+  );
+  html = html.replaceAll(
+    'DIRECT_BASE="' + templateOrigin + '"',
+    'DIRECT_BASE="' + metricsOrigin + '"',
+  );
+  return html;
 }
 
 function writeSnapshot(sessionKey, options) {

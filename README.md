@@ -22,8 +22,9 @@ utility model pickers.
   `sysStatus.netOrigins` (optional `sysStatus.tools`, `sysStatus.widgetPath`,
   `sysStatus.enabled`). The widget HTML ships as `assets/sys-status-widget.html`.
   `sysStatus.netOrigins` is the single source for the card's fetch origin and CSP:
-  the first origin fills `HOST`/`DIRECT_BASE`, all origins are written to
-  `connect-src`, and the list also becomes the widget's declared network grant.
+  the mount hook replaces the template default with `netOrigins[0]` for
+  `HOST`/`DIRECT_BASE` and with all origins for `connect-src`; the list also
+  becomes the widget's declared network grant.
 ## Configuration
 
 ```json5
