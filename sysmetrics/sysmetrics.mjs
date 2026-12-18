@@ -64,10 +64,65 @@ function loadavg() {
   const [l1, l5, l15] = fs.readFileSync("/proc/loadavg", "utf8").trim().split(/\s+/).slice(0, 3).map(Number);
   return { load1: l1, load5: l5, load15: l15 };
 }
+function readText(file) {
+  try { return fs.readFileSync(file, "utf8").trim(); } catch { return null; }
+}
+function readInt(file) {
+  const raw = readText(file);
+  if (raw === null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+function findGpuCard() {
+  try {
+    for (const name of fs.readdirSync("/sys/class/drm").sort()) {
+      if (!/^card\d+$/.test(name)) continue;
+      const base = "/sys/class/drm/" + name;
+      if (fs.existsSync(base + "/gt_act_freq_mhz")) return base;
+    }
+  } catch { /* no drm sysfs */ }
+  return null;
+}
+const GPU_BASE = findGpuCard();
+function readGpu() {
+  if (!GPU_BASE) return null;
+  let rc6Count = 0, rc6TotalMs = 0;
+  try {
+    for (const name of fs.readdirSync(GPU_BASE + "/gt")) {
+      const v = readInt(GPU_BASE + "/gt/" + name + "/rc6_residency_ms");
+      if (v !== null) { rc6Count++; rc6TotalMs += v; }
+    }
+  } catch { /* no gt counters */ }
+  return {
+    freqMhz: readInt(GPU_BASE + "/gt_act_freq_mhz"),
+    maxFreqMhz: readInt(GPU_BASE + "/gt_max_freq_mhz"),
+    rc6Count, rc6TotalMs,
+  };
+}
+function findNpu() {
+  try {
+    for (const name of fs.readdirSync("/sys/class/accel").sort()) {
+      const base = "/sys/class/accel/" + name + "/device";
+      if (fs.existsSync(base + "/npu_busy_time_us")) return base;
+    }
+  } catch { /* no accel sysfs */ }
+  return null;
+}
+const NPU_BASE = findNpu();
+function readNpu() {
+  if (!NPU_BASE) return null;
+  return {
+    busyUs: readInt(NPU_BASE + "/npu_busy_time_us"),
+    freqMhz: readInt(NPU_BASE + "/npu_current_frequency_mhz"),
+    powerState: readText(NPU_BASE + "/power_state"),
+  };
+}
 
 let prevCpu = readCpu();
 let prevNet = readNet();
 let prevNetAt = Date.now();
+let prevGpu = null;
+let prevNpu = null;
 let snapshot = null;
 function sample() {
   const curCpu = readCpu();
@@ -75,17 +130,41 @@ function sample() {
   prevCpu = curCpu;
   const curNet = readNet();
   const now = Date.now();
-  const dt = Math.max(1, (now - prevNetAt) / 1000);
+  const dtMs = Math.max(1, now - prevNetAt);
+  const dt = dtMs / 1000;
   const rxBps = Math.round((curNet.rx - prevNet.rx) / dt);
   const txBps = Math.round((curNet.tx - prevNet.tx) / dt);
   prevNet = curNet; prevNetAt = now;
+  const curGpu = readGpu();
+  const curNpu = readNpu();
   const { mem, swap } = meminfo();
+  let gpu = { present: false, busyPct: null, freqMhz: null, maxFreqMhz: null };
+  if (curGpu) {
+    let gpuBusy = null;
+    if (prevGpu && curGpu.rc6Count > 0 && curGpu.rc6Count === prevGpu.rc6Count) {
+      const idleMs = Math.max(0, curGpu.rc6TotalMs - prevGpu.rc6TotalMs);
+      const maxIdleMs = dtMs * curGpu.rc6Count;
+      gpuBusy = Math.max(0, Math.min(100, Math.round((1 - idleMs / maxIdleMs) * 100)));
+    }
+    gpu = { present: true, busyPct: gpuBusy, freqMhz: curGpu.freqMhz, maxFreqMhz: curGpu.maxFreqMhz };
+  }
+  let npu = { present: false, busyPct: null, freqMhz: null, powerState: null };
+  if (curNpu) {
+    let npuBusy = null;
+    if (prevNpu && curNpu.busyUs !== null && prevNpu.busyUs !== null) {
+      const deltaUs = Math.max(0, curNpu.busyUs - prevNpu.busyUs);
+      npuBusy = Math.max(0, Math.min(100, Math.round((deltaUs / (dtMs * 1000)) * 100)));
+    }
+    npu = { present: true, busyPct: npuBusy, freqMhz: curNpu.freqMhz, powerState: curNpu.powerState };
+  }
+  prevGpu = curGpu; prevNpu = curNpu;
   snapshot = {
     ts: now, host: HOSTNAME, uptimeSec: Math.round(os.uptime()),
     cpu: { cores: os.cpus().length, busyPct, perCore, ...loadavg() },
     mem, swap,
     net: { rxBps, txBps, rxTotalBytes: curNet.rx, txTotalBytes: curNet.tx },
     disk: disk(),
+    gpu, npu,
     pid: process.pid,
   };
 }

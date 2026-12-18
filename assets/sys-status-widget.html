@@ -142,6 +142,8 @@ code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
   <div class="t" data-tip="net"><span class="l">网络吞吐 · 实时</span><span class="v" id="vnet">—</span><span class="s" id="snet">—</span><div class="chart" id="cnet"></div></div>
   <div class="t" data-tip="disk"><span class="l">磁盘 / · 实时</span><span class="v" id="vdisk">—</span><span class="s" id="sdisk">—</span><div class="chart" id="cdisk"></div></div>
   <div class="t" data-tip="p99"><span class="l">延迟 P99 · 实时</span><span class="v" id="vp99">—</span><span class="s" id="sp99">—</span><div class="chart" id="cp99"></div></div>
+  <div class="t" data-tip="gpu"><span class="l">GPU 核显 · 实时</span><span class="v" id="vgpu">—</span><span class="s" id="sgpu">—</span><div class="chart" id="cgpu"></div></div>
+  <div class="t" data-tip="npu"><span class="l">NPU · 实时</span><span class="v" id="vnpu">—</span><span class="s" id="snpu">—</span><div class="chart" id="cnpu"></div></div>
 </div>
 <div class="sec">实时活动</div>
 <div class="grid" id="gact">
@@ -156,7 +158,7 @@ code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
 (function(){
   var root=document.getElementById("oa-sys"); if(!root) return;
   var TEAL="#2f9e8f", WHITE="#ffffff", MB=1048576, HOST="https://mon.cfwxyg.dynv6.net:9443/metrics.json?v=r6", CAP=80;
-  var MODE={ccpu:"pct",cmem:"pct",cdisk:"pct",cnet:"abs",cp99:"abs"};
+  var MODE={ccpu:"pct",cmem:"pct",cdisk:"pct",cnet:"abs",cp99:"abs",cgpu:"pct",cnpu:"pct"};
   var ABS={cnet:{warn:5*MB, red:15*MB, unit:"MB/s"}, cp99:{warn:200, red:700, unit:"ms"}};
   function cssv(n,fb){ try{ var v=getComputedStyle(document.documentElement).getPropertyValue(n); v=(v||"").trim(); return v||fb; }catch(e){ return fb; } }
   var DANGER=hex(cssv("--danger","#f87171"));
@@ -167,9 +169,9 @@ code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
   function hslCss(a){ return "hsl("+a[0].toFixed(1)+","+(a[1]*100).toFixed(1)+"%,"+(a[2]*100).toFixed(1)+"%)"; }
   function colorAt(v,warn,red,pct){ var A=hexToHsl(TEAL), B=hexToHsl(DANGER); if(v<=warn) return hslCss(A); if(v>=red) return hslCss(B); var t=(v-warn)/(red-warn), h=A[0]+(B[0]-A[0])*t; if(pct){ var AN=[0,0.2,0.4,0.6,0.8,1], AH=[A[0],120,86,57,17,B[0]]; for(var i=1;i<AN.length;i++){ if(t<=AN[i]){ h=AH[i-1]+(AH[i]-AH[i-1])*((t-AN[i-1])/(AN[i]-AN[i-1])); break; } } } return hslCss([h, A[1]+(B[1]-A[1])*t, A[2]+(B[2]-A[2])*t]); }
   function scaleOf(id){ if(MODE[id]==="pct") return {warn:45, red:100}; return ABS[id]||{warn:45,red:100}; }
-  var hist={cpu:[],mem:[],disk:[],net:[],p99:[]};
+  var hist={cpu:[],mem:[],disk:[],net:[],p99:[],gpu:[],npu:[]};
   var coreHist=[];
-  var st={busy:null,load:"",cores:2,cpu:null,perCore:[],mem:null,swap:null,disk:null,diskAvail:null,rx:null,tx:null,hostOk:null};
+  var st={busy:null,load:"",cores:2,cpu:null,perCore:[],mem:null,swap:null,disk:null,diskAvail:null,rx:null,tx:null,gpu:null,npu:null,hostOk:null};
   var maxP99=0;
   var tips={
     cpu:{t:"CPU 宿主",r:[["值","整机 CPU 使用率"],["来源","/proc/stat（3s）"],["比例尺","固定 0-100%"],["配色","预警阈值下青绿，越限经黄橙渐变到红"]]},
@@ -178,6 +180,8 @@ code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
     net:{t:"网络吞吐",r:[["合计","rx + tx 每秒速率"],["来源","/proc/net/dev（不含 lo）"],["比例尺","窗口自适应（仅几何）"],["配色","预警阈值下青绿，越限经黄橙渐变到红"]]},
     disk:{t:"磁盘 /",r:[["已用 / 总计","statfs"],["可用","实时"],["比例尺","固定 0-100%"],["配色","预警阈值下青绿，越限经黄橙渐变到红"]]},
     p99:{t:"事件循环延迟",r:[["当前 P99","health.eventLoop"],["观测最大","滚动窗口"],["比例尺","窗口自适应（仅几何）"],["配色","预警阈值下青绿，越限经黄橙渐变到红"]]},
+    gpu:{t:"GPU（Intel 核显）",r:[["值","活跃度（RC6 空闲反推）"],["来源","/sys/class/drm/card*/gt/*/rc6_residency_ms（3s）"],["频率","当前 / 最大 MHz"],["比例尺","固定 0-100%"]]},
+    npu:{t:"NPU",r:[["值","忙碌占比"],["来源","/sys/class/accel/*/device/npu_busy_time_us（3s）"],["频率","当前 MHz · 电源状态"],["比例尺","固定 0-100%"]]},
     sess:{t:"会话",r:[["来源","sessions.list"],["节奏","3s"]]},
     cron:{t:"自动化任务",r:[["来源","cron.list"],["节奏","3s"]]},
     agent:{t:"智能体",r:[["来源","agents.list"],["节奏","3s"]]},
@@ -221,7 +225,7 @@ code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
     return "<svg viewBox=\"0 0 "+w+" "+ht+"\" preserveAspectRatio=\"none\"><defs>"+defs(id,lo,hi,ht)+"</defs><path d=\""+area+"\" fill=\"url(#"+gid+")\"/><path d=\""+line+"\" fill=\"none\" stroke=\"url(#ls"+id+")\" stroke-width=\"1.6\" vector-effect=\"non-scaling-stroke\"/></svg>";
   }
   var XMAX=100;
-  var CFG={ccpu:{fmt:function(v){return Math.round(v)+"%";},swap:true},cmem:{fmt:function(v){return Math.round(v)+"%";},swap:true},cnet:{fmt:function(v){return rate(v);},swap:true},cdisk:{fmt:function(v){return Math.round(v)+"%";},swap:true},cp99:{fmt:function(v){return Math.round(v)+" ms";},swap:true}};
+  var CFG={ccpu:{fmt:function(v){return Math.round(v)+"%";},swap:true},cmem:{fmt:function(v){return Math.round(v)+"%";},swap:true},cnet:{fmt:function(v){return rate(v);},swap:true},cdisk:{fmt:function(v){return Math.round(v)+"%";},swap:true},cp99:{fmt:function(v){return Math.round(v)+" ms";},swap:true},cgpu:{fmt:function(v){return Math.round(v)+"%";},swap:true},cnpu:{fmt:function(v){return Math.round(v)+"%";},swap:true}};
   var CSTATE={};
   function cfgFor(id){ if(CFG[id]) return CFG[id]; if(id.indexOf("cc")===0) return {fmt:function(v){return Math.round(v)+"%";},swap:true}; return {}; }
   function readoutEl(el){ var c=el.closest(".core"); if(c) return c.querySelector("b"); var t=el.closest(".t"); return t?t.querySelector(".v"):null; }
@@ -405,6 +409,8 @@ code{padding:1px 5px}pre{padding:10px;overflow-x:auto}
     if(d.swap) st.swap=gb(d.swap.usedBytes);
     if(d.net){ st.rx=d.net.rxBps; st.tx=d.net.txBps; var tot=(d.net.rxBps||0)+(d.net.txBps||0); push(hist.net,tot,CAP); set("vnet",rate(tot)); spark(document.getElementById("cnet"),hist.net); }
     if(d.disk){ st.disk=d.disk.usedPct; st.diskAvail=d.disk.availableBytes; push(hist.disk,d.disk.usedPct,CAP); set("vdisk",gb(d.disk.totalBytes)); spark(document.getElementById("cdisk"),hist.disk); }
+    if(d.gpu && d.gpu.present){ if(typeof d.gpu.busyPct==="number"){ st.gpu=d.gpu.busyPct; push(hist.gpu,d.gpu.busyPct,CAP); set("vgpu",d.gpu.busyPct+"%"); spark(document.getElementById("cgpu"),hist.gpu); } set("sgpu",(d.gpu.freqMhz!=null?("频率 "+(d.gpu.freqMhz||0)+" MHz"):"—")+(d.gpu.maxFreqMhz!=null?(" / "+(d.gpu.maxFreqMhz||0)):"")); } else { set("vgpu","—"); set("sgpu",d.gpu?"未检测到":"—"); }
+    if(d.npu && d.npu.present){ if(typeof d.npu.busyPct==="number"){ st.npu=d.npu.busyPct; push(hist.npu,d.npu.busyPct,CAP); set("vnpu",d.npu.busyPct+"%"); spark(document.getElementById("cnpu"),hist.npu); } set("snpu",(d.npu.freqMhz!=null?("频率 "+(d.npu.freqMhz||0)+" MHz"):"—")+(d.npu.powerState?(" · "+d.npu.powerState):"")); } else { set("vnpu","—"); set("snpu",d.npu?"未检测到":"—"); }
   }
   function startDirect(){
     if(directFrame) return;
