@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.22 (2026-12-18)
+
+sys-status dashboard now includes GPU and NPU tiles.
+
+- `assets/sys-status-widget.html`: adds GPU (Intel iGPU) and NPU live tiles, sparklines, tooltips, and `applyMetrics` handling; regenerated `src/generated-sys-status-html.ts` and the Control UI bundle.
+- `sysmetrics/sysmetrics.mjs`: samples GPU activity from `gt/*/rc6_residency_ms` plus frequency, and NPU busy percentage from `npu_busy_time_us` plus frequency/power state; fields are exported as `gpu` and `npu` in `metrics.json`.
+- Fresh CP installs get the updated template and sampler from the plugin package; run `bash scripts/install-sysmetrics.sh` after installing the plugin.
+
 ## 1.6.21 (2026-12-16)
 
 sys-status widget links are now configuration-driven.

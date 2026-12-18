@@ -220,3 +220,5 @@ bash scripts/install-sysmetrics.sh
 排查：`journalctl --user -u sysmetrics -n 50`。
 
 服务支持两个环境变量覆盖路径：`SYSMETRICS_CERT_DIR`、`SYSMETRICS_CACHE_DIR`。
+
+`metrics.json` 现在包含 `gpu`（Intel iGPU 活跃度/频率）与 `npu`（NPU 忙碌占比/频率/电源状态）字段；新版 `assets/sys-status-widget.html` 已内置对应两张卡片。新 CP 安装插件后执行 `bash scripts/install-sysmetrics.sh` 即可同时得到采集脚本和卡片模板。
