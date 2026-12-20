@@ -70,7 +70,7 @@ const INTERVENTION_GUIDANCE = [
 
 const PLUGIN_ID = "typed-decisions";
 const PROVIDER_ID = "typed-decisions";
-const DEFAULT_MODEL = "decision-model-preview";
+const DEFAULT_MODEL = "decision-model";
 const DEFAULT_KEY_FILE = join(homedir(), ".openclaw", ".secrets", "decision-model.key");
 const DEFAULT_TIMEOUT_MS = 20_000;
 const HOST_MAX_TIMEOUT_MS = 30_000;
@@ -157,7 +157,8 @@ function modelName(context) {
   const raw = typeof context?.model === "string" ? context.model.trim() : "";
   if (!raw) return DEFAULT_MODEL;
   const tail = raw.includes("/") ? raw.slice(raw.lastIndexOf("/") + 1) : raw;
-  return tail || DEFAULT_MODEL;
+  const resolved = tail === "decision-model-preview" ? "decision-model" : tail;
+  return resolved || DEFAULT_MODEL;
 }
 
 /** OpenClaw question batch -> System One request body. */
