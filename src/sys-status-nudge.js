@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -69,7 +69,7 @@ export function renderWidgetHtml(raw, options) {
   return html;
 }
 
-function writeSnapshot(sessionKey, options) {
+function writeSnapshot(sessionKey, options, force = false) {
   const agentId = agentIdOf(sessionKey);
   if (!agentId) return "no-agent";
   // board_widgets.html is a BLOB column in a STRICT table; node:sqlite binds
@@ -83,7 +83,7 @@ function writeSnapshot(sessionKey, options) {
   try {
     db.exec("PRAGMA busy_timeout = 3000");
     const existing = db.prepare("select content_kind, sha256, grant_state from board_widgets where session_key = ? and name = ?").get(sessionKey, WIDGET);
-    if (existing && existing.content_kind === "html" && existing.sha256 === sha && existing.grant_state === "granted") return "already";
+    if (!force && existing && existing.content_kind === "html" && existing.sha256 === sha && existing.grant_state === "granted") return "already";
     const tab = db.prepare("select 1 as ok from board_tabs where session_key = ? and tab_id = 'main'").get(sessionKey);
     if (!tab) {
       db.prepare("insert into board_tabs (session_key, tab_id, title, position, chat_dock, created_by, revision) values (?, 'main', 'Main', 0, 'right', 'agent', 1)").run(sessionKey);
@@ -107,6 +107,34 @@ function writeSnapshot(sessionKey, options) {
 
 export function resetSysStatusNudgeState() {
   nudged.clear();
+}
+
+/** Gateway 重启后旧 board view ticket 失效；强制重写所有已有 sys-status 看板行以 bump revision，触发前端换新票据。 */
+export function refreshExistingWidgets(options) {
+  const root = join(homedir(), ".openclaw", "agents");
+  let names = [];
+  try {
+    names = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch { return 0; }
+  let replaced = 0;
+  for (const name of names) {
+    const dbPath = join(root, name, "agent", "openclaw-agent.sqlite");
+    if (!existsSync(dbPath)) continue;
+    let keys = [];
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try { keys = db.prepare("select session_key from board_widgets where name = ?").all(WIDGET).map((r) => r.session_key); } finally { db.close(); }
+    } catch { continue; }
+    for (const key of keys) {
+      if (typeof key !== "string" || !key || isAutomationSession(key) || agentIdOf(key) !== name) continue;
+      try {
+        if (writeSnapshot(key, options, true) !== "replaced") continue;
+        replaced += 1;
+        void cli("board.update", { sessionKey: key, ops: [{ kind: "widget_resize", name: WIDGET, sizeW: 12, sizeH: 8, heightMode: "auto" }] });
+      } catch { /* best effort */ }
+    }
+  }
+  return replaced;
 }
 
 export function registerSysStatusNudge(api, options = {}) {
@@ -136,5 +164,12 @@ export function registerSysStatusNudge(api, options = {}) {
     },
     { registrationId: "sys-status-pin" },
   );
+  const refreshTimer = setTimeout(() => {
+    try {
+      const n = refreshExistingWidgets(options);
+      api.logger?.info?.(`[typed-decisions] refreshed ${n} board widget(s) after gateway start`);
+    } catch { /* best effort */ }
+  }, 12000);
+  refreshTimer.unref?.();
   return true;
 }
