@@ -72,7 +72,9 @@ export function renderWidgetHtml(raw, options) {
 function writeSnapshot(sessionKey, options) {
   const agentId = agentIdOf(sessionKey);
   if (!agentId) return "no-agent";
-  const html = renderWidgetHtml(readFileSync(TEMPLATE, "utf8"), options);
+  // board_widgets.html is a BLOB column in a STRICT table; node:sqlite binds
+  // strings as TEXT, so pass UTF-8 bytes explicitly.
+  const html = Buffer.from(renderWidgetHtml(readFileSync(TEMPLATE, "utf8"), options), "utf8");
   const sha = createHash("sha256").update(html).digest("hex");
   const manifest = buildManifest(options);
   const now = Date.now();
