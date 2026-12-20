@@ -86,17 +86,17 @@ function findGpuCard() {
 const GPU_BASE = findGpuCard();
 function readGpu() {
   if (!GPU_BASE) return null;
-  let rc6Count = 0, rc6TotalMs = 0;
+  const rc6 = [];
   try {
-    for (const name of fs.readdirSync(GPU_BASE + "/gt")) {
+    for (const name of fs.readdirSync(GPU_BASE + "/gt").sort()) {
       const v = readInt(GPU_BASE + "/gt/" + name + "/rc6_residency_ms");
-      if (v !== null) { rc6Count++; rc6TotalMs += v; }
+      if (v !== null) rc6.push({ name, ms: v });
     }
   } catch { /* no gt counters */ }
   return {
     freqMhz: readInt(GPU_BASE + "/gt_act_freq_mhz"),
     maxFreqMhz: readInt(GPU_BASE + "/gt_max_freq_mhz"),
-    rc6Count, rc6TotalMs,
+    rc6,
   };
 }
 function findNpu() {
@@ -141,12 +141,22 @@ function sample() {
   let gpu = { present: false, busyPct: null, freqMhz: null, maxFreqMhz: null };
   if (curGpu) {
     let gpuBusy = null;
-    if (prevGpu && curGpu.rc6Count > 0 && curGpu.rc6Count === prevGpu.rc6Count) {
-      const idleMs = Math.max(0, curGpu.rc6TotalMs - prevGpu.rc6TotalMs);
-      const maxIdleMs = dtMs * curGpu.rc6Count;
-      gpuBusy = Math.max(0, Math.min(100, Math.round((1 - idleMs / maxIdleMs) * 100)));
+    let perTile = null;
+    if (prevGpu && curGpu.rc6 && curGpu.rc6.length > 0) {
+      const prevByName = new Map((prevGpu.rc6 || []).map((t) => [t.name, t.ms]));
+      const tiles = [];
+      for (const t of curGpu.rc6) {
+        const prevMs = prevByName.get(t.name);
+        if (prevMs === undefined) continue;
+        const idleMs = Math.max(0, t.ms - prevMs);
+        tiles.push(Math.max(0, Math.min(100, Math.round((1 - idleMs / dtMs) * 100))));
+      }
+      if (tiles.length > 0) {
+        perTile = tiles;
+        gpuBusy = Math.round(tiles.reduce((a, b) => a + b, 0) / tiles.length);
+      }
     }
-    gpu = { present: true, busyPct: gpuBusy, freqMhz: curGpu.freqMhz, maxFreqMhz: curGpu.maxFreqMhz };
+    gpu = { present: true, busyPct: gpuBusy, perTilePct: perTile, computeBusyPct: perTile && perTile.length > 0 ? perTile[0] : null, mediaBusyPct: perTile && perTile.length > 1 ? perTile[1] : null, freqMhz: curGpu.freqMhz, maxFreqMhz: curGpu.maxFreqMhz };
   }
   let npu = { present: false, busyPct: null, freqMhz: null, powerState: null };
   if (curNpu) {
