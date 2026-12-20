@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.23 (2026-12-20)
+
+Dashboard refresh fixes, correct decision model id, and per-tile GPU metrics.
+
+- `index.js`: map the host's `decision-model-preview` model alias to the System One endpoint's `decision-model` id (and use it as the default), fixing `unavailable: transport` caused by HTTP 404 `model_not_found`.
+- `src/sys-status-nudge.js`: write `board_widgets.html` as a UTF-8 BLOB so the STRICT table accepts the snapshot, and force-refresh every existing `sys-status` board snapshot once after Gateway startup (bump revision + `board.update`) so stale board view tickets are replaced without a manual page refresh.
+- `sysmetrics/sysmetrics.mjs`: sample per-GPU-tile RC6 residency and expose `perTilePct`, `computeBusyPct` (gt0) and `mediaBusyPct` (gt1) alongside the all-tile average `busyPct`.
+
 ## 1.6.22 (2026-12-18)
 
 sys-status dashboard now includes GPU and NPU tiles.

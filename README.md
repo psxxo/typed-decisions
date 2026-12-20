@@ -222,3 +222,5 @@ bash scripts/install-sysmetrics.sh
 服务支持两个环境变量覆盖路径：`SYSMETRICS_CERT_DIR`、`SYSMETRICS_CACHE_DIR`。
 
 `metrics.json` 现在包含 `gpu`（Intel iGPU 活跃度/频率）与 `npu`（NPU 忙碌占比/频率/电源状态）字段；新版 `assets/sys-status-widget.html` 已内置对应两张卡片。新 CP 安装插件后执行 `bash scripts/install-sysmetrics.sh` 即可同时得到采集脚本和卡片模板。
+
+1.6.23：`gpu` 增加分瓦片活跃度字段 `perTilePct` / `computeBusyPct`（gt0）/ `mediaBusyPct`（gt1），`busyPct` 仍为全部 GT 平均；看板快照写入按 BLOB 处理，且 Gateway 重启后插件会自动刷新已有 `sys-status` 快照以换新票据；决策模型别名 `decision-model-preview` 会映射到端点的 `decision-model`。
