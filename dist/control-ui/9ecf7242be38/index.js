@@ -959,7 +959,11 @@ function widerAncestor(element) {
   return node;
 }
 function findPlacement(container, button, offset, cached) {
-  const areas = Array.from(document.querySelectorAll("textarea")).filter((element) => {
+  const ownPaneForScope = container.closest(PANE_SELECTOR);
+  const shownPanes = ["--active", "--visible"].flatMap((dir) => Array.from(document.querySelectorAll(PANE_SELECTOR + dir))).filter((pane) => pane.getAttribute("aria-hidden") !== "true" && !pane.hasAttribute("inert"));
+  const livePane = shownPanes.find((pane) => pane.matches(PANE_SELECTOR + "--active")) || shownPanes.find((pane) => pane.matches(PANE_SELECTOR + "--visible")) || null;
+  const scope = livePane || ownPaneForScope || document;
+  const areas = Array.from(scope.querySelectorAll("textarea")).filter((element) => {
     const rect = element.getBoundingClientRect();
     return rect.width > 120 && rect.height > 0 && element.offsetParent !== null;
   });
@@ -1008,7 +1012,9 @@ function findPlacement(container, button, offset, cached) {
   const own = button.getBoundingClientRect();
   const top = trailingRect && trailingRect.height > 0 ? Math.round(trailingRect.top + (trailingRect.height - own.height) / 2) : Math.round(box.bottom - offset.y - own.height);
   let admission = cached.admission;
-  if (!admission || !admission.isConnected || !isVisible(admission)) {
+  const livePanes = ["--active", "--visible"].flatMap((dir) => Array.from(document.querySelectorAll(PANE_SELECTOR + dir))).filter((pane) => pane.getAttribute("aria-hidden") !== "true" && !pane.hasAttribute("inert"));
+  const liveActive = livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--active")) || livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--visible")) || null;
+  if (!admission || !admission.isConnected || !isVisible(admission) || liveActive && admission.closest(PANE_SELECTOR) !== liveActive) {
     admission = null;
     if (Date.now() - cached.at > 2e3) {
       cached.at = Date.now();

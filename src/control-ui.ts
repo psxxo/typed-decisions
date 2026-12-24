@@ -288,7 +288,11 @@ function findPlacement(
   offset: Offset,
   cached: { admission: Element | null; at: number },
 ): { left: number; top: number; label: "after-admission" | "composer-offset"; box: HTMLElement; anchor: Element | null; candidates: number; hiddenCandidates: number; anchorDetail: string | null } | null {
-  const areas = Array.from(document.querySelectorAll("textarea")).filter((element) => {
+  const ownPaneForScope = container.closest(PANE_SELECTOR);
+  const shownPanes = ["--active", "--visible"].flatMap((dir) => Array.from(document.querySelectorAll(PANE_SELECTOR + dir))).filter((pane) => pane.getAttribute("aria-hidden") !== "true" && !pane.hasAttribute("inert"));
+  const livePane = shownPanes.find((pane) => pane.matches(PANE_SELECTOR + "--active")) || shownPanes.find((pane) => pane.matches(PANE_SELECTOR + "--visible")) || null;
+  const scope = livePane || ownPaneForScope || document;
+  const areas = Array.from(scope.querySelectorAll("textarea")).filter((element) => {
     const rect = element.getBoundingClientRect();
     return rect.width > 120 && rect.height > 0 && element.offsetParent !== null;
   });
@@ -375,7 +379,9 @@ function findPlacement(
   // Horizontal: after the admission control when we can find it, else a plain
   // offset from the composer box's left edge. The lookup is cached briefly.
   let admission = cached.admission;
-  if (!admission || !admission.isConnected || !isVisible(admission)) {
+  const livePanes = ["--active", "--visible"].flatMap((dir) => Array.from(document.querySelectorAll(PANE_SELECTOR + dir))).filter((pane) => pane.getAttribute("aria-hidden") !== "true" && !pane.hasAttribute("inert"));
+  const liveActive = livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--active")) || livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--visible")) || null;
+  if (!admission || !admission.isConnected || !isVisible(admission) || (liveActive && admission.closest(PANE_SELECTOR) !== liveActive)) {
     admission = null;
     if (Date.now() - cached.at > 2000) {
       cached.at = Date.now();

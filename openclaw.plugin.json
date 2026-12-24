@@ -1,7 +1,7 @@
 {
   "id": "typed-decisions",
   "name": "Typed Decisions",
-  "version": "1.6.23",
+  "version": "1.6.24",
   "description": "System One typed decision provider: choice / score / boolean judgments with probability distributions for OpenClaw's decisionModel role.",
   "categories": [
     "other"
@@ -96,6 +96,6 @@
     }
   },
   "controlUi": {
-    "entry": "dist/control-ui/c92edb074b9f/index.js"
+    "entry": "dist/control-ui/9ecf7242be38/index.js"
   }
 }

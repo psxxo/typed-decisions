@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.24 (2026-12-24)
+
+- Fix placement of the decision switch when multiple dashboard panes exist: prefer the active/visible chat pane and invalidate cached admission when the pane changes.
+
 ## 1.6.23 (2026-12-20)
 
 Dashboard refresh fixes, correct decision model id, and per-tile GPU metrics.
