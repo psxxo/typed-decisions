@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.25 (2026-12-24)
+
+- Fix placement when a permission chip (Full access etc.) sits lower than the textarea band: widen the composer-row vertical range to the shell bottom so the admission anchor is found.
+
 ## 1.6.24 (2026-12-24)
 
 - Fix placement of the decision switch when multiple dashboard panes exist: prefer the active/visible chat pane and invalidate cached admission when the pane changes.

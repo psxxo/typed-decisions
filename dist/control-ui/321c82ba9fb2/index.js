@@ -1001,10 +1001,11 @@ function findPlacement(container, button, offset, cached) {
     return rect.width > 0 && rect.height > 0;
   };
   const rowBand = textarea.getBoundingClientRect();
+  const shellBox = node.getBoundingClientRect();
   const inRow = (element) => {
     const rect = element.getBoundingClientRect();
     const centre = rect.top + rect.height / 2;
-    return centre >= rowBand.top - 16 && centre <= rowBand.bottom + 16;
+    return centre >= rowBand.top - 16 && centre <= Math.max(rowBand.bottom + 16, shellBox.bottom + 2);
   };
   const buttons = Array.from(node.querySelectorAll("button")).filter(isVisible).filter(inRow);
   const trailing = buttons[buttons.length - 1];

@@ -360,10 +360,11 @@ function findPlacement(
   // delete) and its own text as candidates, which moved the switch up onto the
   // card and right onto the model picker. Scope every candidate to the row band.
   const rowBand = textarea.getBoundingClientRect();
+  const shellBox = node.getBoundingClientRect();
   const inRow = (element: Element) => {
     const rect = element.getBoundingClientRect();
     const centre = rect.top + rect.height / 2;
-    return centre >= rowBand.top - 16 && centre <= rowBand.bottom + 16;
+    return centre >= rowBand.top - 16 && centre <= Math.max(rowBand.bottom + 16, shellBox.bottom + 2);
   };
 
   // Vertical: centre on the row's own trailing control (send/mic), which is a
