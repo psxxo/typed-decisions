@@ -1017,7 +1017,7 @@ function findPlacement(container, button, offset, cached) {
   const liveActive = livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--active")) || livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--visible")) || null;
   if (!admission || !admission.isConnected || !isVisible(admission) || liveActive && admission.closest(PANE_SELECTOR) !== liveActive) {
     admission = null;
-    if (Date.now() - cached.at > 2e3) {
+    if (Date.now() - cached.at > 400) {
       cached.at = Date.now();
       const matches = Array.from(node.querySelectorAll("*")).filter((element) => {
         const text = (element.textContent ?? "").trim();
@@ -1568,6 +1568,14 @@ var control_ui_default = defineControlUiPlugin({
         window.visualViewport?.addEventListener("scroll", onScroll);
         const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncNow()) : void 0;
         observer?.observe(document.documentElement);
+        let paneObserver = null;
+        if (typeof MutationObserver !== "undefined") {
+          const ownPane = container.closest(PANE_SELECTOR);
+          if (ownPane) {
+            paneObserver = new MutationObserver(() => follow());
+            paneObserver.observe(ownPane, { attributes: true, attributeFilter: ["class", "aria-hidden", "inert"] });
+          }
+        }
         const WATCHDOG_MS = 400;
         const watchdog = setInterval(() => {
           if (disposed) return;
@@ -1608,6 +1616,7 @@ var control_ui_default = defineControlUiPlugin({
           },
           dispose() {
             disposed = true;
+            paneObserver?.disconnect();
             if (probeTimer) clearInterval(probeTimer);
             clearInterval(watchdog);
             clearInterval(setupPoll);

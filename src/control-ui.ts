@@ -384,7 +384,7 @@ function findPlacement(
   const liveActive = livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--active")) || livePanes.find((pane) => pane.matches(PANE_SELECTOR + "--visible")) || null;
   if (!admission || !admission.isConnected || !isVisible(admission) || (liveActive && admission.closest(PANE_SELECTOR) !== liveActive)) {
     admission = null;
-    if (Date.now() - cached.at > 2000) {
+    if (Date.now() - cached.at > 400) {
       cached.at = Date.now();
       // The Control UI renders some chips through custom elements, so match on
       // every element and keep only the tightest matches: a container that
@@ -1096,6 +1096,14 @@ export default defineControlUiPlugin({
         const observer =
           typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncNow()) : undefined;
         observer?.observe(document.documentElement);
+        let paneObserver: MutationObserver | null = null;
+        if (typeof MutationObserver !== "undefined") {
+          const ownPane = container.closest(PANE_SELECTOR);
+          if (ownPane) {
+            paneObserver = new MutationObserver(() => follow());
+            paneObserver.observe(ownPane, { attributes: true, attributeFilter: ["class", "aria-hidden", "inert"] });
+          }
+        }
 
         // Belt and braces for the follow loop: a plain timer keeps re-placing
         // even when no animation frame arrives (throttled/backgrounded rAF, a
@@ -1148,6 +1156,7 @@ export default defineControlUiPlugin({
           },
           dispose() {
             disposed = true;
+        paneObserver?.disconnect();
             if (probeTimer) clearInterval(probeTimer);
             clearInterval(watchdog);
             clearInterval(setupPoll);

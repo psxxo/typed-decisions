@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.26 (2026-12-24)
+
+- Observe own pane visibility attributes so the switch re-anchors as soon as a cached pane is revealed; shorten the admission-miss cache to 400ms.
+
 ## 1.6.25 (2026-12-24)
 
 - Fix placement when a permission chip (Full access etc.) sits lower than the textarea band: widen the composer-row vertical range to the shell bottom so the admission anchor is found.
